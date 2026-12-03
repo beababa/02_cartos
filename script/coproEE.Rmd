@@ -77,21 +77,82 @@ dev.off()
 
 
 ```{r}
-table(copro$typ_log)
-var <- "type_log"
-
+table(copro [,c("typ_log")])
+copro$typ_log
+var <- "typ_log"
+var <- ""
+tab <- table(copro [, var, drop = T])
+type <- names(tab)
 ```
 
 ```{r}
-png(paste0("../img/EE_",var,".png", width = 4000, height = 2000, res = 400 )
+png(paste0("../img/EE_",var,".png"), width = 4000, height = 2000, res = 400 )
 par(mfrow = c(1,3))
-for (t in type){
-  tmp <- copro [copro$typ_prop_f == t,]
-  mf_map(quartier, type="typo",   var= "nom", alpha = 0.3, border = NA, leg_pos = NA)
-  mf_map(tmp, var = "typ_prop_f", col= "black",add = T, border=NA)
-  mf_layout(paste0(t, " (", length(tmp$typ_prop_f),")"), "")
+# colComposition <- c("#e6c069", "#8dab8e", "#e28394" )
+for (t in type) {
+  tmp <- copro [,var]
+  tmp <- tmp [ st_drop_geometry(tmp) == t,] 
+  mf_map(quartier, type="typo",   var= "nom", alpha = 0.4, border = NA, leg_pos = NA)
+  mf_map(tmp, col= "black" ,add = T, border=NA)
+  nb <- length(tmp$Shape)
+  mf_layout(paste0(t, " (", nb,")"), "")
 }
 dev.off()
 ```
 
+
+# Choroplethe
+
 ```{r}
+var <-  "nb_log"
+tab <- table(copro [, var, drop = T])
+type <- names(tab)
+hist(copro$nb_log)
+nbLog <- copro [, var]
+summary(copro$nb_log)
+bks <- c(0,30,70,300)
+eclate <- cut (nbLog$nb_log, bks)
+nbLog$bks <- eclate
+table(nbLog$bks)
+type <- names(table(nbLog$bks))
+```
+
+```{r}
+png(paste0("../img/EE_",var,".png"), width = 4000, height = 2000, res = 400 )
+par(mfrow = c(1,3))
+for (t in type) {
+  tmp <- nbLog [nbLog$bks == t, ]
+  mf_map(quartier, type="typo",   var= "nom", alpha = 0.4, border = NA, leg_pos = NA)
+  mf_map(tmp, col= "black" ,add = T, border=NA)
+  nb <- length(tmp$Shape)
+  mf_layout(paste0("nb logements ",t, " (", nb,")"), "")
+}
+dev.off()
+```
+
+
+
+```{r}
+var <-  "anciennete"
+copro$an_const
+copro <- copro [order (copro$an_const),]
+tab <- table(copro [, var, drop = T])
+type <- names(tab)
+ordre <- c(2,3,4,5,6,7,1)
+df 
+```
+
+```{r}
+png(paste0("../img/EE_",var,".png"), width = 4000, height = 2000, res = 400 )
+par(mfrow = c(2,4))
+# colComposition <- c("#e6c069", "#8dab8e", "#e28394" )
+for (t in type) {
+  tmp <- copro [,var]
+  tmp <- tmp [ st_drop_geometry(tmp) == t,] 
+  mf_map(quartier, type="typo",   var= "nom", alpha = 0.4, border = NA, leg_pos = NA)
+  mf_map(tmp, col= "black" ,add = T, border=NA)
+  nb <- length(tmp$Shape)
+  mf_layout(paste0(t, " (", nb,")"), "")
+}
+dev.off()
+```
