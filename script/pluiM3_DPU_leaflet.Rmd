@@ -28,6 +28,7 @@ Extraction rues DPU et DPU R
 library(sf)
 library(mapsf)
 library(mapview)
+library(leaflet)
 ```
 
 
@@ -43,7 +44,7 @@ le cadastre est issu des couches de sqlite cadastre2024 (à mettre à jour avec 
 st_layers("../data/limitesSocle.gpkg")
 st_layers ("../data/gros/cadastre.gpkg")
 st_layers("../data/pluiM3OLD3.gpkg")
-cadastre <- st_read("../data/gros/cadastre.gpkg", "parcelle_info")
+cadastre <- st_read("../data/cadastre2024.gpkg", "parcelle_info")
 bondy <- st_read("../data/limitesSocle.gpkg", "bondy")
 dpu <- st_read("../data/pluiM3OLD3.gpkg", "M3_INFO_SURF")
 dpt <- dpu [dpu$TXT == "Bondy",]
@@ -70,6 +71,17 @@ ban <- ban [ban$code_postal == '93140',]
 ban <- st_as_sf(ban, coords = c("x", "y"), crs = 2154)
 st_write(ban, "../data/ban.gpkg", "ban", delete_layer = T)
 ```
+
+Juste les adresses dans la DPUR
+
+```{r}
+ban <- st_read("../data/pluiM3OLD.gpkg", "dpuPtInterPetit")
+ban <- st_transform(ban, 4326)
+mapview(ban)
+```
+
+
+
 
 # Leaflet
 
@@ -226,11 +238,9 @@ make_map(maps = "OSM")|>
     label=~code 
     )|>
 leaflet::addLabelOnlyMarkers(
-    lng = ~lon,
-    lat = ~lat,
+    data=ban,
     group = "ban",
     label =  ~adresse,
-    data=ban
     )|>
 add_search_button(
   group = "ban",

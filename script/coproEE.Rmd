@@ -43,8 +43,11 @@ chemin <-  paste0(Sys.getenv('HOME'), "/03_SIG/03_03_Data/")
 
 ```{r}
 quartier <- st_read("../data/tt.gpkg", "quartier")
+qpv <- st_read("../data/qpv.gpkg","qpv")
 ```
 
+
+# Type copro = filtrage sur les copros
 
 ```{r}
 copro <- st_read("../data/coproff_bondy.gpkg",  quiet = F, stringsAsFactors = F)
@@ -58,7 +61,19 @@ mf_map(copro, var = "typ_prop_f", type = "typo", add = T, border=NA)
 names(copro)
 ```
 
-faire 3 cartes
+recherche var
+
+```{r}
+names(copro)[grep("lls", names(copro))]
+names(copro)[grep("25", names(copro))]
+grep("25", names(copro))
+```
+
+498 observations
+
+faire 3 cartes pour type copro plutôt qu'une sele
+
+
 
 ```{r}
 png("../img/EE_typeCopro.png", width = 4000, height = 2000, res = 400 )
@@ -73,15 +88,18 @@ dev.off()
 ```
 
 
-# typologie
+# automatisation carto avec une variable
 
 
 ```{r}
 table(copro [,c("typ_log")])
+# ne fonctionne pas car reste la géométrie
 copro$typ_log
 var <- "typ_log"
-var <- ""
-tab <- table(copro [, var, drop = T])
+var <- "act_hab" # attention 2 cartes seulement et pb sur la donnée copro
+var <- "imp_25"
+var <- "classe_fra"
+(tab <- table(copro [, var, drop = T]))
 type <- names(tab)
 ```
 
@@ -101,36 +119,48 @@ dev.off()
 ```
 
 
-# Choroplethe
+# Choroplethe : quand la variable est numérique
 
 ```{r}
 var <-  "nb_log"
-tab <- table(copro [, var, drop = T])
+var <- "part_lls"
+(tab <- table(copro [, var, drop = T]))
 type <- names(tab)
-hist(copro$nb_log)
-nbLog <- copro [, var]
-summary(copro$nb_log)
+# éventuellement conversion double
+copro$saisie2 <- as.double(gsub(",", ".",copro [, var, drop =T]))
+var <- "saisie2"
+hist(copro [, var, drop =T])
+summary(copro [,var, drop = T])
 bks <- c(0,30,70,300)
-eclate <- cut (nbLog$nb_log, bks)
-nbLog$bks <- eclate
-table(nbLog$bks)
-type <- names(table(nbLog$bks))
+bks <- c(0.1, 0.3, 0.8 )
+eclate <- cut (copro [,var, drop=T], bks)
+copro$bks <- eclate
+table(copro$bks)
+type <- names(table(copro$bks))
 ```
 
 ```{r}
+var <- "part_lls"
 png(paste0("../img/EE_",var,".png"), width = 4000, height = 2000, res = 400 )
-par(mfrow = c(1,3))
+par(mfrow = c(1,2))
+tmp <- NULL
+base <- NULL
+t <- type [1]
 for (t in type) {
-  tmp <- nbLog [nbLog$bks == t, ]
+  tmp <- copro [copro$bks == t & !is.na(copro [, "bks", drop = T]), c(var, "adr_ref", "bks") ]
   mf_map(quartier, type="typo",   var= "nom", alpha = 0.4, border = NA, leg_pos = NA)
   mf_map(tmp, col= "black" ,add = T, border=NA)
+  #mf_label(tmp, var = var, pos = 4, overlap = F)
   nb <- length(tmp$Shape)
-  mf_layout(paste0("nb logements ",t, " (", nb,")"), "")
+  mf_layout(paste0(var, " " ,t, " (", nb,")"), "")
+  base <- rbind(base, st_drop_geometry(tmp))
 }
 dev.off()
+write.csv("../data/baseLLS.csv", fileEncoding = "UTF_8")
 ```
 
 
+# Variable incomplète
 
 ```{r}
 var <-  "anciennete"
@@ -138,8 +168,10 @@ copro$an_const
 copro <- copro [order (copro$an_const),]
 tab <- table(copro [, var, drop = T])
 type <- names(tab)
-ordre <- c(2,3,4,5,6,7,1)
-df 
+ordre <- c(1,seq(7,3),2)
+df <- data.frame(type, ordre) 
+df <- df [order(df$ordre,  decreasing = T),]
+type <- df$type
 ```
 
 ```{r}
@@ -156,3 +188,54 @@ for (t in type) {
 }
 dev.off()
 ```
+
+
+# QPV
+
+
+```{r}
+inter <- st_intersection(quartier, qpv)
+agg <- aggregate(inter, by = list(inter$nom), length)
+mf_map(agg)
+mf_label(agg, var = "Group.1")
+quartierQPV <- agg [, "Group.1"]
+names (quartierQPV)[1] <- "nom"
+```
+
+
+
+```{r}
+inter <- st_intersection(quartierQPV, copro)
+table(inter$nom)
+type <-  names(table(inter$nom))
+png(paste0("../img/EE_qpv.png"), width = 2000, height = 2000, res = 200 )
+par(mfrow = c(2,3))
+for (t in type){
+  quartierTmp <-  quartierQPV [quartierQPV$nom == t,]
+  coproTmp <- inter [inter$nom == t,]
+  nb <- length(coproTmp$geom)
+  mf_map(quartierTmp, col ="wheat", border = NA)
+    mf_map(quartier, type="typo",   var= "nom", alpha = 0.4, border = NA, leg_pos = NA, add = T)
+  mf_map(coproTmp, col= "black" ,add = T, border=NA)
+  mf_layout(paste0(t, " (", nb,")"), "")
+}
+dev.off()
+```
+
+
+
+# RCU
+
+```{r}
+rcu <- st_read("../data/rcu.gpkg", "reseau")
+rcu <- st_transform(rcu, 2154)
+table(copro$energieurb)
+png("../img/EE_chauffage.png")
+mf_map(rcu, col = "red")
+mf_map(quartier, type="typo",   var= "nom", alpha = 0.4, border = NA, leg_pos = NA, add = T)
+mf_map(copro, add = T, type = "typo", var = "energieurb", border = NA)
+mf_layout("Réseau Chauffage Urbain et source énergie copropriétés", "")
+dev.off()
+```
+
+
